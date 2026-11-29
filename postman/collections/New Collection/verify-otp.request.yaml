@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: http://localhost:5000/api/auth/verify-otp
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"email\": \"gods1158.becse24@chitkara.edu.in\",\r
+
+    \  \"otp\": \"985638\"\r
+
+    }"
+order: 4000

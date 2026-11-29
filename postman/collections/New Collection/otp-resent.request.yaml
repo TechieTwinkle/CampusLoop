@@ -1,0 +1,13 @@
+$kind: http-request
+description: Resend OTP to an already-registered but unverified email address.
+url: http://localhost:5000/api/auth/resend-otp
+method: POST
+order: 3000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "gods1158.becse24@chitkara.edu.in"
+    }

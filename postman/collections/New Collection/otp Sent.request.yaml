@@ -1,0 +1,15 @@
+$kind: http-request
+description: ""
+url: http://localhost:5000/api/auth/register
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "name": "Test User",
+      "email": "gauri1151.becse24@chitkara.edu.in",
+      "password": "Test@1234",
+      "department": "Computer Science",
+      "year": 2
+    }
+order: 2000
