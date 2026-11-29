@@ -1,5 +1,7 @@
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 
 export async function apiRequest(endpoint, options = {}) {
   const { method = 'GET', body, token } = options
