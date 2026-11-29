@@ -22,7 +22,18 @@ export async function apiRequest(endpoint, options = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
 
-  const data = await response.json()
+  const responseText = await response.text()
+  let data
+
+  try {
+    data = responseText ? JSON.parse(responseText) : {}
+  } catch {
+    const message = response.ok
+      ? 'The server returned an invalid response.'
+      : `Server error (${response.status}). Check the backend deployment and its environment variables.`
+
+    throw new Error(message)
+  }
 
   if (!response.ok) {
     throw new Error(data.message || 'Something went wrong')
