@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Post from "../models/Post.js";
 import User from "../models/User.js";
+import { createNotification } from "./notificationController.js";
 
 function deriveDisplayName(userDoc) {
   if (!userDoc) return "Student";
@@ -48,6 +49,7 @@ export function formatPost(postDoc, currentUserId) {
     minutesAgo,
     createdAt: postDoc.createdAt,
     body: postDoc.body,
+    image: postDoc.image || "",
     hashtags: Array.isArray(postDoc.hashtags) ? postDoc.hashtags : [],
     art: postDoc.art && postDoc.art.variant ? postDoc.art : null,
     likes: likedBy.length,
@@ -92,7 +94,7 @@ export const getFeed = async (req, res) => {
 // 2. Create a new post
 export const createPost = async (req, res) => {
   try {
-    const { body, category = "general", art = null } = req.body;
+    const { body, category = "general", art = null, image = "" } = req.body;
 
     if (!body || !String(body).trim()) {
       return res.status(400).json({
@@ -117,10 +119,13 @@ export const createPost = async (req, res) => {
       ...new Set([...trimmedBody.matchAll(/#(\w+)/g)].map((m) => m[1])),
     ];
 
+    const normalizedImage = typeof image === "string" ? image.trim() : "";
+
     const created = await Post.create({
       author: req.user._id,
       category: normalizedCategory,
       body: trimmedBody,
+      image: normalizedImage,
       hashtags,
       art: art && art.variant ? art : undefined,
     });
@@ -187,6 +192,19 @@ export const toggleLike = async (req, res) => {
     const updated = await Post.findByIdAndUpdate(id, updateOperator, { new: true })
       .populate("author", "name email department avatar role")
       .populate("comments.author", "name email");
+
+    if (!alreadyLiked) {
+      const snippet = (post.body || "").trim().slice(0, 48);
+      await createNotification({
+        recipient: post.author,
+        actor: req.user._id,
+        type: "like",
+        text: snippet
+          ? `liked your post: "${snippet}${post.body.trim().length > 48 ? "..." : ""}"`
+          : "liked your post.",
+        post: post._id,
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -299,6 +317,15 @@ export const addComment = async (req, res) => {
         message: "Post not found",
       });
     }
+
+    const preview = trimmedBody.slice(0, 60);
+    await createNotification({
+      recipient: updated.author?._id || updated.author,
+      actor: req.user._id,
+      type: "comment",
+      text: `commented: "${preview}${trimmedBody.length > 60 ? "..." : ""}"`,
+      post: updated._id,
+    });
 
     return res.status(201).json({
       success: true,
