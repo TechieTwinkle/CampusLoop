@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Tabs from '../components/ui/Tabs'
 import Button from '../components/ui/Button'
@@ -9,7 +9,7 @@ import { PosterArt, Crowd } from '../components/graphics/CampusArt'
 import { Burst, Sparkle } from '../components/graphics/Graphics'
 import { useAuth } from '../context/AuthContext'
 import { useData } from '../context/DataContext'
-import apiRequest from '../services/api'
+import apiRequest, { uploadImage } from '../services/api'
 import { DEPARTMENTS, YEARS } from '../config'
 import { required, validateName } from '../utils/validators'
 
@@ -55,7 +55,9 @@ function getDisplayName(user) {
 function Tile({ post }) {
   return (
     <div className="relative aspect-square overflow-hidden border border-paper/15 bg-surface">
-      {post.art ? (
+      {post.image ? (
+        <img src={post.image} alt="Post attachment" className="h-full w-full object-cover" />
+      ) : post.art ? (
         <PosterArt {...post.art} className="h-full w-full" />
       ) : (
         <p className="line-clamp-6 p-3 text-xs leading-relaxed text-paper/90">{post.body}</p>
@@ -70,6 +72,7 @@ function Tile({ post }) {
 export default function Profile() {
   const { user, token, updateUser } = useAuth()
   const { posts } = useData()
+  const fileInputRef = useRef(null)
   const [tab, setTab] = useState('posts')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({
@@ -81,6 +84,8 @@ export default function Profile() {
   })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
+  const [avatarError, setAvatarError] = useState('')
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -96,6 +101,30 @@ export default function Profile() {
   const lists = { posts: mine, saved: savedPosts, liked: likedPosts }
   const shown = lists[tab]
 
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+
+    setAvatarError('')
+    setSaved(false)
+    setUploadingAvatar(true)
+
+    try {
+      const data = await uploadImage('/uploads/avatar', file, token)
+      if (data.user) {
+        updateUser(data.user)
+      } else if (data.url) {
+        updateUser({ avatar: data.url })
+      }
+      setSaved(true)
+    } catch (error) {
+      setAvatarError(error.message || 'Could not upload avatar.')
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
   function startEdit() {
     setForm({
       name: getDisplayName(user),
@@ -103,9 +132,11 @@ export default function Profile() {
       bio: user.bio || '',
       department: user.department || '',
       year: toYearLabel(user.year),
+      isPrivate: Boolean(user?.isPrivate),
     })
     setErrors({})
     setServerError('')
+    setAvatarError('')
     setSaved(false)
     setEditing(true)
   }
@@ -136,6 +167,7 @@ export default function Profile() {
           bio: form.bio.trim(),
           department: form.department,
           year: YEAR_LABEL_TO_NUMBER[form.year] ?? Number(form.year),
+          isPrivate: Boolean(form.isPrivate),
         },
       })
 
@@ -162,14 +194,43 @@ export default function Profile() {
         </div>
 
         <div className="px-4 pb-5 sm:px-6">
-          <div className="-mt-12 flex items-end justify-between gap-3">
-            <Avatar name={displayName} size={96} className="relative z-10 border-4 border-surface" />
+          <div className="-mt-12 flex flex-wrap items-end justify-between gap-3">
+            <div className="flex items-end gap-3">
+              <Avatar
+                name={displayName}
+                src={user.avatar || ''}
+                size={96}
+                className="relative z-10 border-4 border-surface"
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={uploadingAvatar}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploadingAvatar ? 'Uploading...' : 'Change photo'}
+              </Button>
+            </div>
             {!editing && (
               <Button variant="ghost" size="sm" onClick={startEdit}>
                 <Icon name="edit" size={14} /> Edit profile
               </Button>
             )}
           </div>
+
+          {avatarError && (
+            <p role="alert" className="mt-3 border border-coral/50 bg-coral/15 px-3 py-2 text-xs font-semibold text-paper">
+              {avatarError}
+            </p>
+          )}
 
           {editing ? (
             <form onSubmit={save} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -184,6 +245,17 @@ export default function Profile() {
               <SelectField label="Department" options={DEPARTMENTS} placeholder="Select department" value={form.department} onChange={set('department')} error={errors.department} />
               <SelectField label="Academic year" options={YEARS} placeholder="Select year" value={form.year} onChange={set('year')} error={errors.year} />
               <div className="flex gap-3 sm:col-span-2">
+                <label className="flex cursor-pointer items-center gap-2.5 border border-paper/15 bg-ink/60 px-3 py-2.5 text-xs text-paper sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.isPrivate)}
+                  onChange={(e) => setForm((f) => ({ ...f, isPrivate: e.target.checked }))}
+                  className="h-4 w-4 accent-lime"
+                />
+                <span>
+                  <strong className="font-semibold">Private profile</strong> — require approval before other students can follow you
+                </span>
+                </label>
                 <Button type="submit" variant="lime" disabled={saving}>
                   {saving ? 'Saving...' : 'Save changes'}
                 </Button>
