@@ -10,7 +10,17 @@ import { useData } from '../context/DataContext'
 import { filterPosts } from '../utils/filterPosts'
 
 export default function Home() {
-  const { posts, homeQuery, setHomeQuery, toggleLike, toggleSave, addPost, addComment } = useData()
+  const {
+    posts,
+    postsLoading,
+    postsError,
+    homeQuery,
+    setHomeQuery,
+    toggleLike,
+    toggleSave,
+    addPost,
+    addComment,
+  } = useData()
   const [filter, setFilter] = useState('all')
   const onTagClick = useTagNavigation()
   const visible = useMemo(() => filterPosts(posts, { query: homeQuery, filter }), [posts, homeQuery, filter])
@@ -20,8 +30,8 @@ export default function Home() {
     setFilter('all')
   }
 
-  function publish(post) {
-    addPost(post)
+  async function publish(post) {
+    await addPost(post)
     reset()
   }
 
@@ -34,14 +44,25 @@ export default function Home() {
       <SearchBar value={homeQuery} onChange={setHomeQuery} placeholder="Search posts, people, #tags" label="Search posts" />
       <FilterTabs active={filter} onChange={setFilter} label="Feed filters" />
       <Composer onPost={publish} />
-      <Feed
-        posts={visible}
-        onToggleLike={toggleLike}
-        onToggleSave={toggleSave}
-        onTagClick={(t) => setHomeQuery(`#${t}`)}
-        onAddComment={addComment}
-        onReset={reset}
-      />
+      {postsError && (
+        <p role="alert" className="border border-coral/50 bg-coral/15 px-3 py-2 text-xs font-semibold text-paper">
+          {postsError}
+        </p>
+      )}
+      {postsLoading ? (
+        <p className="border border-paper/15 bg-surface p-6 text-center text-sm text-muted">
+          Loading campus feed...
+        </p>
+      ) : (
+        <Feed
+          posts={visible}
+          onToggleLike={toggleLike}
+          onToggleSave={toggleSave}
+          onTagClick={(t) => setHomeQuery(`#${t}`)}
+          onAddComment={addComment}
+          onReset={reset}
+        />
+      )}
       <div className="flex flex-col gap-4 xl:hidden">
         <UpcomingEvents />
         <TrendingTags onTagClick={onTagClick} />
