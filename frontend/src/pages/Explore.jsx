@@ -10,7 +10,7 @@ import { useTagNavigation } from '../hooks/useTagNavigation'
 import { Link } from '../router'
 import { filterPosts } from '../utils/filterPosts'
 import { eventDateParts } from '../utils/time'
-import { trendingTags } from '../data/mockData'
+import { trendingTags as fallbackTrendingTags } from '../data/mockData'
 
 const tabs = [
   { id: 'all', label: 'Top' },
@@ -20,6 +20,19 @@ const tabs = [
   { id: 'tags', label: 'Tags' },
   { id: 'posts', label: 'Posts' },
 ]
+
+const YEAR_NUMBER_TO_LABEL = {
+  1: '1st year',
+  2: '2nd year',
+  3: '3rd year',
+  4: '4th year',
+  5: 'Postgraduate',
+}
+
+function formatYear(year) {
+  if (!year) return ''
+  return YEAR_NUMBER_TO_LABEL[year] || String(year)
+}
 
 function Group({ title, children }) {
   return (
@@ -36,10 +49,36 @@ function Group({ title, children }) {
 const row = 'flex items-center gap-3 border border-paper/15 bg-surface p-3'
 
 export default function Explore() {
-  const { posts, people, clubs, events, toggleFollow, toggleClub, toggleLike, toggleSave, addComment } = useData()
+  const {
+    posts,
+    people,
+    peopleLoading,
+    clubs,
+    events,
+    toggleFollow,
+    toggleClub,
+    toggleLike,
+    toggleSave,
+    addComment,
+  } = useData()
   const onTagClick = useTagNavigation()
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState('all')
+
+  const liveTrendingTags = useMemo(() => {
+    const counts = new Map()
+    for (const post of posts) {
+      for (const rawTag of post.hashtags || []) {
+        const key = String(rawTag).trim()
+        if (!key) continue
+        counts.set(key, (counts.get(key) || 0) + 1)
+      }
+    }
+    if (counts.size === 0) return fallbackTrendingTags
+    return [...counts.entries()]
+      .map(([tag, count]) => ({ tag, posts: count }))
+      .sort((a, b) => b.posts - a.posts)
+  }, [posts])
 
   const q = query.trim().toLowerCase().replace(/^#/, '')
   const match = (...f) => !q || f.join(' ').toLowerCase().includes(q)
@@ -49,17 +88,17 @@ export default function Explore() {
       people: people.filter((p) => match(p.name, p.username, p.department)),
       clubs: clubs.filter((c) => match(c.name, c.type, c.blurb)),
       events: events.filter((e) => match(e.title, e.category, e.place)),
-      tags: trendingTags.filter((t) => match(t.tag)),
+      tags: liveTrendingTags.filter((t) => match(t.tag)),
       posts: filterPosts(posts, { query, filter: 'all' }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [people, clubs, events, posts, query],
+    [people, clubs, events, posts, liveTrendingTags, query],
   )
 
   const show = (k) => tab === 'all' || tab === k
   const cap = (list) => (tab === 'all' ? list.slice(0, 3) : list)
   const total = Object.values(r).reduce((n, l) => n + l.length, 0)
-  const nothing = tab === 'all' ? total === 0 : r[tab].length === 0
+  const nothing = tab === 'all' ? total === 0 && !peopleLoading : r[tab].length === 0 && !(tab === 'people' && peopleLoading)
 
   return (
     <>
@@ -69,24 +108,39 @@ export default function Explore() {
 
       {nothing && <EmptyState title="No results" text="Try a name, a club, or a #hashtag." />}
 
+      {show('people') && peopleLoading && r.people.length === 0 && (
+        <Group title="People">
+          <p className="border border-paper/15 bg-surface p-3 text-xs text-muted">Loading campus directory...</p>
+        </Group>
+      )}
+
       {show('people') && r.people.length > 0 && (
         <Group title="People">
-          {cap(r.people).map((p) => (
-            <div key={p.id} className={row}>
-              <Avatar name={p.name} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{p.name}</p>
-                <p className="truncate text-xs text-muted">@{p.username} · {p.department} · {p.year}</p>
+          {cap(r.people).map((p) => {
+            const isPending = p.requestStatus === 'pending'
+            const isActive = p.following || isPending
+            const buttonLabel = p.following ? 'Following' : isPending ? 'Requested' : 'Follow'
+            const meta = [`@${p.username}`, p.department, formatYear(p.year)].filter(Boolean).join(' · ')
+
+            return (
+              <div key={p.id} className={row}>
+                <Avatar name={p.name} src={p.avatar || ''} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{p.name}</p>
+                  <p className="truncate text-xs text-muted">{meta}</p>
+                </div>
+                <button
+                  onClick={() => toggleFollow(p.id)}
+                  aria-pressed={isActive}
+                  className={`px-3.5 py-1.5 text-xs font-bold ${
+                    isActive ? 'border border-paper/30 text-muted' : 'bg-violet-deep text-white'
+                  }`}
+                >
+                  {buttonLabel}
+                </button>
               </div>
-              <button
-                onClick={() => toggleFollow(p.id)}
-                aria-pressed={p.following}
-                className={`px-3.5 py-1.5 text-xs font-bold ${p.following ? 'border border-paper/30 text-muted' : 'bg-violet-deep text-white'}`}
-              >
-                {p.following ? 'Following' : 'Follow'}
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </Group>
       )}
 
