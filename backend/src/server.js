@@ -5,9 +5,15 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
+import postRoutes from "./routes/postRoutes.js"
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
+import uploadRoutes from "./routes/uploadRoutes.js";
+import followRoutes from "./routes/followRoutes.js";
+import communityRoutes from "./routes/communityRoutes.js";
+import eventRoutes from "./routes/eventRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 
 const app = express();
 
@@ -36,7 +42,12 @@ app.get("/api/health", (req, res) => {
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-
+app.use("/api/posts", postRoutes);
+app.use("/api/uploads", uploadRoutes);
+app.use("/api/follows",followRoutes);
+app.use("/api/communities",communityRoutes);
+app.use("/api/events",eventRoutes);
+app.use("/api/notifications",notificationRoutes);
 // Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
