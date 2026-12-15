@@ -50,7 +50,7 @@ export default function PostCard({ post, onToggleLike, onToggleSave, onTagClick,
   return (
     <article className="border border-paper/15 bg-surface p-4 sm:p-5">
       <header className="flex items-start gap-3">
-        <Avatar name={author.name} isClub={author.isClub} />
+        <Avatar name={author.name} src={author.avatar || ''} isClub={author.isClub} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold text-paper">{author.name}</p>
           <p className="truncate text-xs text-muted">
@@ -74,6 +74,17 @@ export default function PostCard({ post, onToggleLike, onToggleSave, onTagClick,
             </button>
           ))}
         </div>
+      )}
+
+      {post.image && (
+        <figure className="mt-3 overflow-hidden border border-paper/15 bg-ink">
+          <img
+            src={post.image}
+            alt="Post attachment"
+            loading="lazy"
+            className="max-h-[420px] w-full object-cover"
+          />
+        </figure>
       )}
 
       {art && (
