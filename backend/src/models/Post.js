@@ -39,6 +39,11 @@ const postSchema = new mongoose.Schema(
       trim: true,
       maxlength: [280, "Post cannot exceed 280 characters"],
     },
+    image: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     hashtags: {
       type: [String],
       default: [],
