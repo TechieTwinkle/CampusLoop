@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Avatar from '../components/Avatar'
 import Tabs from '../components/ui/Tabs'
 import Button from '../components/ui/Button'
@@ -11,8 +11,13 @@ import { formatTimeAgo } from '../utils/time'
 const typeIcon = { like: 'heart', comment: 'message', follow: 'user', event: 'calendar', mention: 'bell' }
 
 export default function Notifications() {
-  const { notifications, unreadCount, markRead, markAllRead } = useData()
+  const { notifications, notificationsLoading, refreshNotifications, unreadCount, markRead, markAllRead } = useData()
   const [tab, setTab] = useState('all')
+
+  useEffect(() => {
+    refreshNotifications()
+  }, [refreshNotifications])
+
   const list = tab === 'unread' ? notifications.filter((n) => !n.read) : notifications
 
   return (
@@ -23,9 +28,6 @@ export default function Notifications() {
           <Icon name="check" size={14} /> Mark all read
         </Button>
       </div>
-      <p className="border border-dashed border-paper/25 px-3 py-2 text-xs text-muted">
-        Demo notifications. Live delivery arrives with the real-time milestone.
-      </p>
       <Tabs
         label="Notification filter"
         active={tab}
@@ -35,8 +37,15 @@ export default function Notifications() {
           { id: 'unread', label: 'Unread', count: unreadCount },
         ]}
       />
-      {list.length === 0 ? (
-        <EmptyState title="All caught up" text="No unread notifications." />
+      {notificationsLoading && notifications.length === 0 ? (
+        <p className="border border-paper/15 bg-surface px-4 py-6 text-center text-sm text-muted">
+          Loading notifications...
+        </p>
+      ) : list.length === 0 ? (
+        <EmptyState
+          title="All caught up"
+          text={tab === 'unread' ? 'No unread notifications.' : 'Likes, comments, and new followers will show up here.'}
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((n) => (
@@ -49,9 +58,9 @@ export default function Notifications() {
                 }`}
               >
                 <div className="relative">
-                  <Avatar name={n.actor} />
+                  <Avatar name={n.actor} src={n.actorAvatar || ''} />
                   <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center bg-ink text-lime">
-                    <Icon name={typeIcon[n.type]} size={12} />
+                    <Icon name={typeIcon[n.type] || 'bell'} size={12} />
                   </span>
                 </div>
                 <p className="min-w-0 flex-1 text-sm">
